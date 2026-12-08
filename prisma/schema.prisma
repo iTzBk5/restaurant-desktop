@@ -1,0 +1,400 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/main/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  CASHIER
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  username     String      @unique
+  passwordHash String
+  role         UserRole    @default(CASHIER)
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  auditLogs    AuditLog[]
+  createdOrders Order[]
+  payments      Payment[]
+  refunds       Refund[]
+  openedSessions CashSession[] @relation("SessionOpener")
+  closedSessions CashSession[] @relation("SessionCloser")
+  cashMovements CashMovement[]
+  stockMovements StockMovement[]
+  createdPurchases Purchase[]
+  expenses        Expense[]
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  menuItems   MenuItem[]
+
+  @@index([isActive, sortOrder])
+  @@unique([name])
+}
+
+model MenuItem {
+  id              String                  @id @default(cuid())
+  categoryId      String
+  name            String
+  description     String?
+  priceMinor      Int
+  imagePath       String?
+  isAvailable     Boolean                 @default(true)
+  isActive        Boolean                 @default(true)
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  category        Category                @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  modifierGroups  MenuItemModifierGroup[]
+  orderItems      OrderItem[]
+
+  @@index([categoryId, isActive, isAvailable])
+  @@index([name])
+}
+
+model ModifierGroup {
+  id             String                  @id @default(cuid())
+  name           String
+  isRequired     Boolean                 @default(false)
+  minSelections  Int                     @default(0)
+  maxSelections  Int                     @default(1)
+  isActive       Boolean                 @default(true)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  options        ModifierOption[]
+  menuItems      MenuItemModifierGroup[]
+}
+
+model ModifierOption {
+  id              String         @id @default(cuid())
+  modifierGroupId String
+  name            String
+  extraPriceMinor Int            @default(0)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  modifierGroup   ModifierGroup  @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+  orderModifiers  OrderItemModifier[]
+
+  @@index([modifierGroupId, isActive])
+}
+
+model MenuItemModifierGroup {
+  menuItemId      String
+  modifierGroupId String
+  menuItem        MenuItem       @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  modifierGroup   ModifierGroup  @relation(fields: [modifierGroupId], references: [id], onDelete: Restrict)
+
+  @@id([menuItemId, modifierGroupId])
+  @@index([modifierGroupId])
+}
+
+model RestaurantTable {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  capacity    Int       @default(2)
+  sectionName String?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  orders      Order[]
+
+  @@index([isActive, sectionName, sortOrder])
+}
+
+model Order {
+  id                String       @id @default(cuid())
+  orderNumber       String       @unique
+  type              OrderType
+  tableId           String?
+  createdById       String
+  status            OrderStatus  @default(OPEN)
+  subtotalMinor     Int
+  discountMinor     Int          @default(0)
+  taxMinor          Int          @default(0)
+  totalMinor        Int
+  customerName      String?
+  customerPhone     String?
+  deliveryAddress   String?
+  notes             String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  completedAt       DateTime?
+  cancelledAt       DateTime?
+  cancellationReason String?
+  table             RestaurantTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  createdBy         User         @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items             OrderItem[]
+  payments          Payment[]
+
+  @@index([createdAt, status])
+  @@index([type, tableId, status])
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  OTHER
+}
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  ADDITION
+  WITHDRAWAL
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  orderId      String
+  sessionId    String?
+  userId       String
+  method       PaymentMethod
+  amountMinor  Int
+  tenderedMinor Int?
+  changeMinor  Int           @default(0)
+  reference    String?
+  createdAt    DateTime      @default(now())
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  session      CashSession?  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  refunds      Refund[]
+
+  @@index([orderId, createdAt])
+  @@index([sessionId, method])
+}
+
+model Refund {
+  id          String   @id @default(cuid())
+  paymentId   String
+  sessionId   String?
+  userId      String
+  amountMinor Int
+  reason      String
+  createdAt   DateTime @default(now())
+  payment     Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  session     CashSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId, createdAt])
+}
+
+model CashSession {
+  id                String            @id @default(cuid())
+  openedById        String
+  closedById        String?
+  status            CashSessionStatus @default(OPEN)
+  openingCashMinor  Int
+  closingCashMinor  Int?
+  expectedCashMinor Int?
+  differenceMinor   Int?
+  openedAt          DateTime          @default(now())
+  closedAt          DateTime?
+  openedBy          User              @relation("SessionOpener", fields: [openedById], references: [id], onDelete: Restrict)
+  closedBy          User?             @relation("SessionCloser", fields: [closedById], references: [id], onDelete: Restrict)
+  payments          Payment[]
+  refunds           Refund[]
+  movements         CashMovement[]
+
+  @@index([status, openedAt])
+}
+
+model CashMovement {
+  id          String           @id @default(cuid())
+  sessionId   String
+  userId      String
+  type        CashMovementType
+  amountMinor Int
+  reason      String
+  createdAt   DateTime         @default(now())
+  session     CashSession      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId, createdAt])
+}
+
+enum StockMovementReason {
+  PURCHASE
+  MANUAL_INCREASE
+  MANUAL_DECREASE
+  WASTE
+  CORRECTION
+}
+
+enum PurchaseStatus {
+  DRAFT
+  RECEIVED
+  CANCELLED
+}
+
+model Ingredient {
+  id                    String          @id @default(cuid())
+  name                  String          @unique
+  baseUnit              String
+  stockQuantityBase     Int             @default(0)
+  minimumStockBase      Int             @default(0)
+  averageCostMinorPerBase Int?
+  isActive              Boolean         @default(true)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  movements             StockMovement[]
+  purchaseItems         PurchaseItem[]
+
+  @@index([isActive, name])
+}
+
+model StockMovement {
+  id                String              @id @default(cuid())
+  ingredientId      String
+  createdById       String
+  quantityDeltaBase Int
+  reason            StockMovementReason
+  referenceType     String?
+  referenceId       String?
+  note              String?
+  createdAt         DateTime            @default(now())
+  ingredient        Ingredient          @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  createdBy         User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([ingredientId, createdAt])
+  @@index([referenceType, referenceId])
+  @@unique([ingredientId, referenceType, referenceId])
+}
+
+model Supplier {
+  id        String     @id @default(cuid())
+  name      String
+  phone     String?
+  email     String?
+  address   String?
+  notes     String?
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  purchases Purchase[]
+
+  @@index([isActive, name])
+}
+
+model Purchase {
+  id          String        @id @default(cuid())
+  supplierId  String?
+  createdById String
+  status      PurchaseStatus @default(DRAFT)
+  totalMinor  Int           @default(0)
+  notes       String?
+  createdAt   DateTime      @default(now())
+  receivedAt  DateTime?
+  supplier    Supplier?     @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items       PurchaseItem[]
+
+  @@index([status, createdAt])
+  @@index([supplierId, createdAt])
+}
+
+model PurchaseItem {
+  id             String     @id @default(cuid())
+  purchaseId     String
+  ingredientId   String
+  quantityBase   Int
+  unitCostMinor  Int
+  lineTotalMinor Int
+  purchase       Purchase   @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  ingredient     Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId])
+  @@index([ingredientId])
+}
+
+model Expense {
+  id            String        @id @default(cuid())
+  description   String
+  category      String
+  amountMinor   Int
+  date          DateTime
+  paymentMethod PaymentMethod?
+  notes         String?
+  createdById   String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  createdBy     User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([date, category])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id             String              @id @default(cuid())
+  orderId        String
+  menuItemId     String?
+  nameSnapshot   String
+  unitPriceMinor Int
+  quantity       Int
+  lineTotalMinor Int
+  notes          String?
+  createdAt      DateTime            @default(now())
+  order          Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem       MenuItem?           @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  modifiers      OrderItemModifier[]
+
+  @@index([orderId])
+}
+
+model OrderItemModifier {
+  id                String        @id @default(cuid())
+  orderItemId       String
+  modifierOptionId  String?
+  nameSnapshot      String
+  extraPriceMinor   Int
+  quantity          Int           @default(1)
+  orderItem         OrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierOption    ModifierOption? @relation(fields: [modifierOptionId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+}

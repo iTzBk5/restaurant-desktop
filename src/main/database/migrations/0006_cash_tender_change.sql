@@ -1,0 +1,2 @@
+ALTER TABLE "Payment" ADD COLUMN "tenderedMinor" INTEGER;
+ALTER TABLE "Payment" ADD COLUMN "changeMinor" INTEGER NOT NULL DEFAULT 0;
