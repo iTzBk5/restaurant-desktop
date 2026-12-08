@@ -88,18 +88,4 @@ npm run build:win
 
 User steps are in [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md); account, cash, database, and recovery guidance is in [`docs/ADMIN_GUIDE.md`](docs/ADMIN_GUIDE.md).
 
-## Phase status
 
-Phase 1 includes first-run administrator setup, salted password hashes, login/logout, Admin/Manager/Cashier access definitions, administrator-only employee creation/edit/deactivation/password reset, and audit events for authentication and employee changes.
-
-Phase 2 includes category, menu item, modifier group, and modifier option management; active dine-in table management; and POS order entry for dine-in, takeaway, and delivery. Orders can be saved and edited while open, and the order history supports search and type, status, and date filters. Item, price, and modifier details are saved as order-line snapshots. Cashiers can enter orders and edit their own open orders; only Managers and Admins can manage the menu and tables or apply discounts. Prices and totals use integer minor units, with tax held at zero until tax settings are implemented.
-
-Phase 3 includes partial/full payments by cash, card, or other method (without collecting card details); payment status derived from payment and refund records; Manager/Admin refunds with reasons; open/close cash sessions with expected-versus-counted drawer totals; reasoned order cancellation; and completion only after the balance is settled. Orders with payment history cannot be edited. Customer receipts use the Windows print dialog and a generic restaurant header until settings provide restaurant details.
-
-Phase 4 includes inventory item setup, unit-safe stock thresholds, low-stock indicators, auditable manual increases/decreases/waste/corrections, supplier management, purchase drafts, and transactional receiving. Receiving creates purchase-linked stock movements; repeating the receive request is idempotent. Base units are locked after stock or purchase history exists. Inventory and purchase management are limited to Managers and Admins. Orders remain disconnected from stock.
-
-Phase 5 includes auditable expense records and date-filtered reports. Revenue counts completed orders; collections and refunds are grouped by transaction date and payment method; purchases count when received; expenses count on their expense date. Report date boundaries use `Africa/Algiers`. Dashboard totals come from live database queries. Reports separate revenue, collections, refunds, expenses, and purchase costs, and stock movement quantities remain grouped by item and base unit. Expense, report, and dashboard data access follows role permissions; only Managers and Admins can add or edit expenses or view detailed reports.
-
-Phase 6 adds calculation and permission unit tests, SQLite migration/workflow integration checks, SQLite-safe manual and daily backups, seven-day automatic backup retention, validated restore with a pre-restore safety copy and app restart, and user/admin/release guides. Clean-machine installation, interactive UI/printer checks, and update/uninstall data-retention checks are documented for release-device verification. The Windows NSIS package is unsigned unless a code-signing certificate is configured.
-
-Inventory deductions are explicitly absent; orders do not write stock movements. Configurable receipt branding, backups, and session timeout remain for later phases.
